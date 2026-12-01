@@ -1,25 +1,25 @@
 # PD7 · Pagos por editorial
 
-Se agregaron dos comandos al programa de PD6:
+La práctica pide dos listados:
 
 ```powershell
 java -cp $cp filey.Main editoriales-pagadas
-java -cp $cp filey.Main editoriales-pendientes
+java -cp $cp filey.Main editoriales-saldos
 ```
 
 | Lista | Criterio |
 |---|---|
 | Pagos cumplidos | La editorial tiene reservaciones y todas están liquidadas. |
-| Pagos pendientes | Al menos una reservación tiene saldo. Se muestra **Vencida** si alguna de las reservaciones con saldo ya pasó su fecha límite de liquidación. El día de la fecha límite todavía está dentro del plazo. |
+| Saldo de cada editorial | Incluye a todas las editoriales, también a las que liquidaron sus reservaciones y a las que aún no tienen ninguna. |
 
-Cada lista muestra una fila por editorial, con su nombre, ID, total, abonos y saldo. Las editoriales sin reservaciones quedan fuera. Una reservación antigua sin fecha límite se incluye según su saldo, y si debe dinero figura como pendiente.
+Cada lista muestra una fila por editorial, con su nombre, ID, total, abonos y saldo. Si alguna reservación con saldo ya pasó su fecha límite, se muestra **Vencida**. El comando `editoriales-pendientes` está disponible para consultar solo las editoriales que todavía deben alguna reservación.
 
 ## Cálculo del saldo
 
 1. Multiplicar ancho × largo × tarifa por m² y redondear el costo de cada reservación a centavos.
 2. Sumar los pagos de cada reservación. Si no tiene pagos, el abono es $0.
-3. Restar lo abonado al costo de cada reservación. Sumar los saldos positivos para obtener el saldo de la editorial. Un excedente en una reservación no cubre lo que se debe en otra.
-4. Sumar también los costos y los abonos por editorial para mostrarlos en la lista.
+3. Sumar los costos y los abonos por editorial. El listado general muestra **saldo = costo total − suma de los abonos**.
+4. Para el listado de pagos cumplidos se comprueba el saldo de cada reservación. Una editorial entra en esa lista cuando ha liquidado todas sus reservaciones.
 
 | Reservación de la misma editorial | Total | Abonos | Saldo |
 |---|---:|---:|---:|
@@ -27,7 +27,7 @@ Cada lista muestra una fila por editorial, con su nombre, ID, total, abonos y sa
 | 61 | $1,200 | $1,200 | $0 |
 | **Editorial** | **$2,200** | **$1,700** | **$500** |
 
-Esta editorial sale en pendientes. Al abonar $500 a la reservación 60 queda con saldo $0 y pasa a cumplidos.
+Esta editorial aparece en el listado general con saldo de $500. Al abonar $500 a la reservación 60, su saldo baja a $0 y aparece también en pagos cumplidos.
 
 ## Cambios en el código
 
@@ -44,10 +44,10 @@ classDiagram
     Consultas ..> ResumenEditorial
     VistaConsola ..> ResumenEditorial
     class Consultas {
-        editorialesPorSaldo(boolean pendientes, LocalDate hoy) List
+        editorialesPorSaldo(ListaEditoriales lista, LocalDate hoy) List
     }
     class VistaConsola {
-        mostrarSaldosEditoriales(boolean pendientes, List editoriales)
+        mostrarSaldosEditoriales(ListaEditoriales lista, List editoriales)
     }
 ```
 
@@ -68,7 +68,8 @@ java -cp $cp filey.Main reservar 71 71 70 $vence $limite
 java -cp $cp filey.Main pagar 70 150
 java -cp $cp filey.Main pagar 70 350
 java -cp $cp filey.Main pagar 71 1200
-java -cp $cp filey.Main editoriales-pendientes
+java -cp $cp filey.Main editoriales-saldos
 java -cp $cp filey.Main pagar 70 500
+java -cp $cp filey.Main editoriales-saldos
 java -cp $cp filey.Main editoriales-pagadas
 ```

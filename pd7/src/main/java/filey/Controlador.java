@@ -69,10 +69,14 @@ record Controlador(Consultas consultas, VistaConsola vista, Registros registros)
                 vista.mostrarResumenPagos(editorialId, reservaId, resumen, LocalDate.now());
                 return false;
             }
-            case "editoriales-pagadas", "editoriales-pendientes" -> {
+            case "editoriales-pagadas", "editoriales-pendientes", "editoriales-saldos" -> {
                 exigir(a, 1);
-                boolean pendientes = a[0].equals("editoriales-pendientes");
-                vista.mostrarSaldosEditoriales(pendientes, consultas.editorialesPorSaldo(pendientes, LocalDate.now()));
+                var lista = switch (a[0]) {
+                    case "editoriales-pagadas" -> Consultas.ListaEditoriales.PAGADAS;
+                    case "editoriales-pendientes" -> Consultas.ListaEditoriales.PENDIENTES;
+                    default -> Consultas.ListaEditoriales.SALDOS;
+                };
+                vista.mostrarSaldosEditoriales(lista, consultas.editorialesPorSaldo(lista, LocalDate.now()));
                 return false;
             }
             case "prueba30" -> {

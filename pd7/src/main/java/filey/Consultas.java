@@ -7,6 +7,8 @@ import java.time.YearMonth;
 import java.util.*;
 
 final class Consultas {
+    enum ListaEditoriales { PAGADAS, PENDIENTES, SALDOS }
+
     record PagoRegistrado(long id, int reservaId, int editorialId, BigDecimal importe, LocalDate fecha) {}
 
     record ResumenEditorial(int id, String nombre, BigDecimal total, BigDecimal abonado,
@@ -105,7 +107,7 @@ final class Consultas {
         }
     }
 
-    List<ResumenEditorial> editorialesPorSaldo(boolean pendientes, LocalDate hoy) throws SQLException {
+    List<ResumenEditorial> editorialesPorSaldo(ListaEditoriales lista, LocalDate hoy) throws SQLException {
         String sql = """
                 WITH abonos AS (
                     SELECT reserva_id, SUM(importe) AS abonado
@@ -119,25 +121,33 @@ final class Consultas {
                     JOIN pd4.stand s ON s.id = r.stand_id
                     LEFT JOIN abonos a ON a.reserva_id = r.id
                 )
-                SELECT e.id, e.nombre, SUM(r.total) AS total, SUM(r.abonado) AS abonado,
-                       SUM(GREATEST(r.total - r.abonado, 0.00)) AS saldo,
+                SELECT e.id, e.nombre, COALESCE(SUM(r.total), 0.00) AS total,
+                       COALESCE(SUM(r.abonado), 0.00) AS abonado,
+                       SUM(GREATEST(r.total - r.abonado, 0.00)) AS saldo_pendiente,
                        BOOL_OR(r.total > r.abonado AND r.limite_liquidacion IS NOT NULL
                                AND r.limite_liquidacion < ?) AS vencida
                 FROM pd4.editorial e
-                JOIN reservaciones r ON r.editorial_id = e.id
+                LEFT JOIN reservaciones r ON r.editorial_id = e.id
                 GROUP BY e.id, e.nombre
-                HAVING BOOL_OR(r.total > r.abonado) = ?
+                HAVING CASE ?
+                    WHEN 'PAGADAS' THEN COUNT(r.editorial_id) > 0 AND NOT BOOL_OR(r.total > r.abonado)
+                    WHEN 'PENDIENTES' THEN BOOL_OR(r.total > r.abonado)
+                    WHEN 'SALDOS' THEN TRUE
+                END
                 ORDER BY e.nombre, e.id
                 """;
         List<ResumenEditorial> editoriales = new ArrayList<>();
         try (var consulta = conexion.prepareStatement(sql)) {
             consulta.setObject(1, hoy);
-            consulta.setBoolean(2, pendientes);
+            consulta.setString(2, lista.name());
             try (var filas = consulta.executeQuery()) {
                 while (filas.next()) {
+                    var total = filas.getBigDecimal("total");
+                    var abonado = filas.getBigDecimal("abonado");
+                    var saldo = lista == ListaEditoriales.SALDOS
+                            ? total.subtract(abonado) : filas.getBigDecimal("saldo_pendiente");
                     editoriales.add(new ResumenEditorial(filas.getInt("id"), filas.getString("nombre"),
-                            filas.getBigDecimal("total"), filas.getBigDecimal("abonado"),
-                            filas.getBigDecimal("saldo"), filas.getBoolean("vencida")));
+                            total, abonado, saldo, filas.getBoolean("vencida")));
                 }
             }
         }

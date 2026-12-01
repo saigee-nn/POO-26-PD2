@@ -37,8 +37,13 @@ final class VistaConsola {
         }
     }
 
-    void mostrarSaldosEditoriales(boolean pendientes, List<Consultas.ResumenEditorial> editoriales) {
-        System.out.println(pendientes ? "\nEditoriales con pagos pendientes" : "\nEditoriales con pagos cumplidos");
+    void mostrarSaldosEditoriales(Consultas.ListaEditoriales lista, List<Consultas.ResumenEditorial> editoriales) {
+        String titulo = switch (lista) {
+            case PAGADAS -> "Editoriales con pagos cumplidos";
+            case PENDIENTES -> "Editoriales con pagos pendientes";
+            case SALDOS -> "Saldo de cada editorial";
+        };
+        System.out.println("\n" + titulo);
         if (editoriales.isEmpty()) System.out.println("Sin editoriales en esta lista.");
         for (var editorial : editoriales) {
             System.out.printf("%s [%d] | Total: $%s | Abonado: $%s | Saldo: $%s%s%n",
